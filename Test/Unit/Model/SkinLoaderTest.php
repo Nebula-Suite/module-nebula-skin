@@ -268,6 +268,69 @@ class SkinLoaderTest extends TestCase
     }
 
     /**
+     * Warning and error fills carry their own foreground, computed from their own colour: the
+     * primary one says nothing about an amber or a bright orange (#15).
+     */
+    public function testWarningAndErrorGetTheirOwnForeground(): void
+    {
+        $this->writeSkin('Vendor_One', 'ocean.json', json_encode([
+            'id' => 'ocean',
+            'custom' => [
+                '--nebula-button-primary-bg' => '#475569',
+                '--nebula-color-warning' => '#ff7f00',
+                '--nebula-color-error-solid' => '#b91c1c',
+            ],
+            'dark' => ['--nebula-color-warning' => '#b45309'],
+        ], JSON_THROW_ON_ERROR));
+
+        $css = $this->compact($this->loader(['Vendor_One'], 'ocean')->getInlineCss());
+
+        $this->assertStringContainsString('--nebula-on-warning:#111827', $css);
+        $this->assertStringContainsString('--nebula-on-error:#ffffff', $css);
+        $this->assertStringContainsString('.dark{--nebula-color-warning:#b45309;--nebula-on-warning:#ffffff}', $css);
+    }
+
+    /**
+     * Every bundled skin, in both modes, reads at AA on its warning and error fills with the
+     * foreground the loader emits. The dark block inherits the light fill and foreground when it
+     * states no fill of its own.
+     *
+     * @param string $file
+     */
+    #[DataProvider('bundledSkins')]
+    public function testEveryBundledSkinsWarningAndErrorTextClearsAa(string $file): void
+    {
+        $skin = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+        $this->writeSkin('Vendor_One', 'bundled.json', json_encode($skin, JSON_THROW_ON_ERROR));
+
+        $css = $this->compact($this->loader(['Vendor_One'], $skin['id'])->getInlineCss());
+        preg_match('/^:root\{([^}]*)\}(?:\.dark\{([^}]*)\})?$/', $css, $match);
+
+        $defaults = ['--nebula-color-warning' => '#f59e0b', '--nebula-color-error-solid' => '#dc2626'];
+        $foregrounds = ['--nebula-color-warning' => '--nebula-on-warning', '--nebula-color-error-solid' => '--nebula-on-error'];
+        $contrast = new Contrast();
+
+        foreach (['light' => $match[1], 'dark' => ($match[1] . ';' . ($match[2] ?? ''))] as $mode => $body) {
+            $declared = [];
+            foreach (array_filter(explode(';', $body)) as $declaration) {
+                [$name, $value] = explode(':', $declaration, 2);
+                $declared[$name] = $value;
+            }
+
+            foreach ($foregrounds as $fillVar => $foregroundVar) {
+                $fill = $declared[$fillVar] ?? $defaults[$fillVar];
+                $foreground = $declared[$foregroundVar] ?? ($foregroundVar === '--nebula-on-error' ? '#ffffff' : '#111827');
+
+                $this->assertGreaterThanOrEqual(
+                    Contrast::AA,
+                    $contrast->ratio($fill, $foreground),
+                    sprintf('%s %s: %s on %s (%s)', $skin['id'], $mode, $foreground, $fill, $fillVar)
+                );
+            }
+        }
+    }
+
+    /**
      * A skin that fills nothing adds nothing. The stylesheet default stands, and an emitted
      * foreground for a fill that does not exist would be a claim about a colour nobody set.
      */
@@ -353,7 +416,7 @@ class SkinLoaderTest extends TestCase
                 [$name, $value] = explode(':', $declaration, 2);
                 $written[$name] = $value;
             }
-            unset($written['--nebula-on-primary']);
+            unset($written['--nebula-on-primary'], $written['--nebula-on-warning'], $written['--nebula-on-error']);
 
             $expected = [];
             foreach ($sections as $section) {

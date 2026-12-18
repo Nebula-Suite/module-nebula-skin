@@ -50,6 +50,17 @@ class SkinLoader
     private const PRIMARY_VAR = '--nebula-button-primary-bg';
     private const FOREGROUND_VAR = '--nebula-on-primary';
 
+    /**
+     * Every solid fill that carries text, and the variable holding the foreground computed for it.
+     * Warning and error fills are chosen per skin for their own job (a tint, an icon, a border), so
+     * the primary foreground says nothing about whether text on them is readable (#15).
+     */
+    private const FILLS = [
+        self::PRIMARY_VAR => self::FOREGROUND_VAR,
+        '--nebula-color-warning' => '--nebula-on-warning',
+        '--nebula-color-error-solid' => '--nebula-on-error',
+    ];
+
     /** @var array<string, mixed>|null */
     private ?array $skins = null;
 
@@ -129,12 +140,12 @@ class SkinLoader
         }
 
         $light = $this->collectVariables($skin);
-        $light = $this->withForeground($light, $this->primaryIn($skin));
+        $dark = $this->toProps($skin['dark'] ?? []);
 
-        $dark = $this->withForeground(
-            $this->toProps($skin['dark'] ?? []),
-            $this->primaryIn($skin, 'dark')
-        );
+        foreach (self::FILLS as $fill => $foreground) {
+            $light = $this->withForeground($light, $this->fillIn($skin, $fill), $foreground);
+            $dark = $this->withForeground($dark, $this->fillIn($skin, $fill, 'dark'), $foreground);
+        }
 
         return $this->rule(':root', $light) . $this->rule('.dark', $dark);
     }
@@ -161,50 +172,52 @@ class SkinLoader
     }
 
     /**
-     * Append the foreground for whatever this section fills a primary surface with.
+     * Append the foreground for whatever this section fills a surface with.
      *
      * Emitted beside the fill rather than written into the skin file, so a skin author picks one
      * colour and the pair stays in step. A section that sets no primary adds nothing, and the
      * stylesheet's own default stands.
      *
      * @param array<string, string> $props the section's properties
-     * @param string $primary the primary fill for this section, or '' when it sets none
+     * @param string $fill the fill for this section, or '' when it sets none
+     * @param string $foreground the custom property that carries the computed foreground
      * @return array<string, string>
      */
-    private function withForeground(array $props, string $primary): array
+    private function withForeground(array $props, string $fill, string $foreground): array
     {
-        if ($primary === '' || !$this->contrast->isHex($primary)) {
+        if ($fill === '' || !$this->contrast->isHex($fill)) {
             return $props;
         }
 
-        $props[substr(self::FOREGROUND_VAR, 2)] = $this->contrast->foregroundFor($primary);
+        $props[substr($foreground, 2)] = $this->contrast->foregroundFor($fill);
 
         return $props;
     }
 
     /**
-     * The primary fill a section states, if it states one. `dark` is a flat map; the light
-     * sections are the several this loader already walks, and `custom` is where every skin puts
-     * it today.
+     * The fill a section states for a variable, if it states one. `dark` is a flat map; the light
+     * sections are the several this loader already walks, where a later one wins as in
+     * collectVariables().
      *
      * @param array<string, mixed> $skin
      */
-    private function primaryIn(array $skin, ?string $section = null): string
+    private function fillIn(array $skin, string $variable, ?string $section = null): string
     {
         if ($section !== null) {
-            $value = $skin[$section][self::PRIMARY_VAR] ?? '';
+            $value = $skin[$section][$variable] ?? '';
 
             return is_string($value) ? $value : '';
         }
 
+        $found = '';
         foreach (self::CSS_SECTIONS as $name) {
-            $value = $skin[$name][self::PRIMARY_VAR] ?? null;
+            $value = $skin[$name][$variable] ?? null;
             if (is_string($value) && $value !== '') {
-                return $value;
+                $found = $value;
             }
         }
 
-        return '';
+        return $found;
     }
 
     /**
