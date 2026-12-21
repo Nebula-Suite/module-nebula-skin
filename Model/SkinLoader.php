@@ -49,6 +49,7 @@ class SkinLoader
      */
     private const PRIMARY_VAR = '--nebula-button-primary-bg';
     private const FOREGROUND_VAR = '--nebula-on-primary';
+    private const HOVER_VAR = 'nebula-primary-fill-hover';
 
     /**
      * Every solid fill that carries text, and the variable holding the foreground computed for it.
@@ -189,7 +190,12 @@ class SkinLoader
             return $props;
         }
 
-        $props[substr($foreground, 2)] = $this->contrast->foregroundFor($fill);
+        $ink = $this->contrast->foregroundFor($fill);
+        $props[substr($foreground, 2)] = $ink;
+
+        if ($foreground === self::FOREGROUND_VAR) {
+            $props[self::HOVER_VAR] = $this->contrast->hoverFor($fill, $ink);
+        }
 
         return $props;
     }
