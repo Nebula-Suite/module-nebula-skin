@@ -43,6 +43,26 @@ class Contrast
     }
 
     /**
+     * The fill a hovered button moves to: the fill pushed away from its foreground, so the label
+     * never loses ground to the hover. At least 12% towards black (under a white foreground) or
+     * white (under the ink), and further when that is what it takes to reach AA.
+     */
+    public function hoverFor(string $fill, string $foreground): string
+    {
+        $towards = $foreground === self::ON_DARK ? '#000000' : '#ffffff';
+        $shifted = $fill;
+
+        for ($share = 0.12; $share <= 0.5; $share += 0.04) {
+            $shifted = $this->mix($fill, $towards, $share);
+            if ($this->ratio($shifted, $foreground) >= self::AA) {
+                break;
+            }
+        }
+
+        return $shifted;
+    }
+
+    /**
      * @return float the WCAG 2.x contrast ratio, 1.0 to 21.0
      */
     public function ratio(string $a, string $b): float
@@ -64,6 +84,19 @@ class Contrast
     public function isHex(string $value): bool
     {
         return (bool) preg_match('/^#([0-9a-f]{3}|[0-9a-f]{6})$/i', trim($value));
+    }
+
+    private function mix(string $from, string $to, float $share): string
+    {
+        $a = $this->channels($from);
+        $b = $this->channels($to);
+        $hex = '#';
+
+        foreach ([0, 1, 2] as $i) {
+            $hex .= str_pad(dechex((int) round(($a[$i] * (1 - $share) + $b[$i] * $share) * 255)), 2, '0', STR_PAD_LEFT);
+        }
+
+        return $hex;
     }
 
     private function luminance(string $hex): float

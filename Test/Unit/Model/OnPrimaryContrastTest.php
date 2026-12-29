@@ -55,6 +55,23 @@ class OnPrimaryContrastTest extends TestCase
     }
 
     /**
+     * The hovered fill moves away from the foreground, so a label that reads at rest still reads
+     * under the pointer.
+     */
+    #[DataProvider('skinPrimaries')]
+    public function testTheHoverFillKeepsTheLabelReadable(string $skin, string $mode, string $primary): void
+    {
+        $foreground = $this->contrast->foregroundFor($primary);
+        $hover = $this->contrast->hoverFor($primary, $foreground);
+
+        $this->assertGreaterThanOrEqual(
+            min(Contrast::AA, $this->contrast->ratio($primary, $foreground)),
+            $this->contrast->ratio($hover, $foreground),
+            sprintf('%s/%s hovers to %s, which carries %s worse than the %s it started from.', $skin, $mode, $hover, $foreground, $primary)
+        );
+    }
+
+    /**
      * A skin that states no primary inherits the stylesheet default, which is checked by the case
      * below rather than skipped in silence.
      */

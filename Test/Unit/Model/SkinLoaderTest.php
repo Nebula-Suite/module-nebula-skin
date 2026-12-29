@@ -263,8 +263,8 @@ class SkinLoaderTest extends TestCase
         $css = $this->compact($this->loader(['Vendor_One'], 'ocean')->getInlineCss());
 
         // #475569 carries white at 7.58:1; #ffaa00 carries it at 1.91:1 and takes the ink instead.
-        $this->assertStringContainsString(':root{--nebula-button-primary-bg:#475569;--nebula-on-primary:#ffffff}', $css);
-        $this->assertStringContainsString('.dark{--nebula-button-primary-bg:#ffaa00;--nebula-on-primary:#111827}', $css);
+        $this->assertStringContainsString(':root{--nebula-button-primary-bg:#475569;--nebula-on-primary:#ffffff;--nebula-primary-fill-hover:#3e4b5c}', $css);
+        $this->assertStringContainsString('.dark{--nebula-button-primary-bg:#ffaa00;--nebula-on-primary:#111827;--nebula-primary-fill-hover:#ffb41f}', $css);
     }
 
     /**
@@ -416,7 +416,7 @@ class SkinLoaderTest extends TestCase
                 [$name, $value] = explode(':', $declaration, 2);
                 $written[$name] = $value;
             }
-            unset($written['--nebula-on-primary'], $written['--nebula-on-warning'], $written['--nebula-on-error']);
+            unset($written['--nebula-on-primary'], $written['--nebula-primary-fill-hover'], $written['--nebula-on-warning'], $written['--nebula-on-error']);
 
             $expected = [];
             foreach ($sections as $section) {
