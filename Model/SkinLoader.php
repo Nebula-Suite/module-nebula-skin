@@ -53,11 +53,13 @@ class SkinLoader
 
     /**
      * Every solid fill that carries text, and the variable holding the foreground computed for it.
-     * Warning and error fills are chosen per skin for their own job (a tint, an icon, a border), so
-     * the primary foreground says nothing about whether text on them is readable (#15).
+     * Status fills are chosen per skin for their own job (a tint, an icon, a border), so the primary
+     * foreground says nothing about whether text on them is readable (#15).
      */
     private const FILLS = [
         self::PRIMARY_VAR => self::FOREGROUND_VAR,
+        '--nebula-color-success' => '--nebula-on-success',
+        '--nebula-color-info' => '--nebula-on-info',
         '--nebula-color-warning' => '--nebula-on-warning',
         '--nebula-color-error-solid' => '--nebula-on-error',
     ];
